@@ -23,6 +23,60 @@ No database connection or AI credentials are required.
 
 The local `.env` file is ignored by Git. Never commit credentials.
 
+## Initialize the development resource schema (#16)
+
+### In Neon
+
+- A PTK development branch and database confirmed by the project maintainer.
+- A database role that can connect and create tables in the intended schema.
+- The PostgreSQL `vector` extension enabled in that database, with support
+  for `halfvec`. The role running initialization must be able to resolve
+  `halfvec` through its schema search path. Ask the maintainer to enable or
+  update the extension if needed.
+
+To check the extension and type, run this read-only query in Neon SQL Editor
+with the intended database and role selected. Expect one row with
+`halfvec_available` set to `true`.
+
+```sql
+SELECT extversion, pg_catalog.to_regtype('halfvec') IS NOT NULL AS halfvec_available
+FROM pg_catalog.pg_extension
+WHERE extname = 'vector';
+```
+
+### In the Python project
+
+- Python 3.13 and `uv`. Run `uv sync` from `apps/data` to install the
+  locked dependencies.
+- The Neon development connection string in the ignored `apps/data/.env`
+  file as `DATABASE_URL`, or in the process environment. Keep the SSL options
+  supplied by Neon and keep credentials out of Git.
+
+From `apps/data`, run the connectivity check, then initialize the schema.
+
+```bash
+uv run python -m ptk_data.database --check
+uv run python -m ptk_data.database --init
+```
+
+`--check` runs `SELECT 1` in a read-only transaction. `--init` uses the
+reviewed SQLAlchemy models from #15 to create missing `resource` and
+`resource_chunk` tables. It checks that `resource_chunk.embedding` is
+`HALFVEC(384) NOT NULL`. Changes to existing tables or indexes require a
+separate reviewed migration.
+
+### Verify in Neon development
+
+1. On a fresh development database, list the schema's tables before and after
+   `--check` and `--init`. The connectivity check should leave the list
+   unchanged. Initialization should add only `resource` and `resource_chunk`.
+2. Inspect both tables in Neon or with `\d resource` and `\d resource_chunk`
+   in `psql`. Compare their columns, constraints, and indexes with the
+   [PTK resource schema](#ptk-resource-schema) and the SQLAlchemy models.
+3. Insert a disposable resource with its own unique `doc_id`. Record its
+   generated ID, run `--init` again, and confirm the same row with the same
+   ID is still present. Remove the disposable row after verification.
+
 ## Verify
 
 Run these commands from `apps/data`:
