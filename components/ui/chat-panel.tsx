@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation"
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { Link, usePathname, useRouter } from "@/i18n/navigation"
 
-import { getMessageText, getSources, isRateLimitError, MAX_HISTORY_MESSAGES, MAX_QUESTION_LENGTH } from "@/lib/chatbot"
+import { formatCitationText, getMessageText, getSources, isRateLimitError, MAX_HISTORY_MESSAGES, MAX_QUESTION_LENGTH, safeCitationHref } from "@/lib/chatbot"
 import { getMessages } from "@/lib/i18n"
 import { hasAnswers, ONBOARDING_STEPS, optionText, parseSavedAnswers, readSavedAnswers, starterQuestionsFor } from "@/lib/onboarding"
 // `import type` is removed at build time, so this server-only file never reaches the browser.
@@ -192,9 +192,12 @@ function ChatPanel() {
               <p dir="auto" className="break-words whitespace-pre-wrap">{text}</p>
               {sources.length > 0 && (
                 <ul className="flex flex-col gap-0.5">
-                  {sources.map((source) => (
-                    <li key={source.sourceUrl}>
-                      <SourceLink label={`${t.source} ${source.sourceLabel}`} href={source.sourceUrl} />
+                  {sources.map((source, index) => (
+                    <li key={`${index}-${source.sourceLabel}-${source.sourceUrl}`}>
+                      <SourceLink
+                        label={`${t.source} ${formatCitationText(source.sourceLabel, source.sourceUrl)}`}
+                        href={safeCitationHref(source.sourceUrl)}
+                      />
                     </li>
                   ))}
                 </ul>

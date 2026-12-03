@@ -16,6 +16,7 @@ import {
   TraceTitle,
 } from "@/components/ui/trace"
 import { MAX_SYSTEM_PROMPT_LENGTH } from "@/lib/chat-limits"
+import { formatCitationText, safeCitationHref } from "@/lib/chatbot"
 // `import type` is removed at build time, so this server-only file never reaches the browser.
 import type { ChatTestMessage } from "@/lib/server/tools/registry"
 import { TOOL_LABELS } from "@/lib/tool-names"
@@ -117,7 +118,7 @@ function ChatTest() {
           <p className="text-sm text-brand-muted">
             {messages.length > 0
               ? "Clear the chat to change this."
-              : "Lets the AI search sample PTK resources (search_resources) before answering. Your model must support tool calling. To test the error state, ask it to search for “fail-test”."}
+              : "Lets the AI search verified PTK resources (search_resources) before answering. Your model must support tool calling. To test the error state, ask it to search for “fail-test”."}
           </p>
         </section>
 
@@ -285,13 +286,20 @@ function ToolStep({ part, busy }: { part: ToolPart; busy: boolean }) {
         </TraceCollapsible>
         {results.length > 0 && (
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-            {results.map((result) => (
-              <li key={result.source_url}>
-                <a href={result.source_url} target="_blank" rel="noreferrer" className="text-brand-navy underline">
-                  {result.title}
-                </a>
-              </li>
-            ))}
+            {results.map((result, index) => {
+              const href = safeCitationHref(result.source_url)
+              return (
+                <li key={`${index}-${result.title}-${result.source_url}`}>
+                  {href ? (
+                    <a href={href} target="_blank" rel="noreferrer" className="text-brand-navy underline">
+                      {result.title}
+                    </a>
+                  ) : (
+                    <span className="text-brand-muted">{formatCitationText(result.title, result.source_url)}</span>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         )}
       </Trace>

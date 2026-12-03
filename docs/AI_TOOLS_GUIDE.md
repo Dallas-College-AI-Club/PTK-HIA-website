@@ -166,23 +166,24 @@ call, and `getToolName(part)` gives its name.
   should catch database errors and return `found: false` instead of throwing.
 - **Stop:** pressing Stop cancels the AI as well (`abortSignal`), and the line
   shows "(stopped)". The next message still works.
-- **The real search (#28, #45):** `search_resources` searches the text and
-  links on our own pages (from `lib/i18n/en.ts`) with a simple word match for
-  now. Child care and counseling questions return the Talk to Someone page,
-  because our site has no page for them yet. The real version will use the
-  **Xenova/multilingual-e5-small** model: it turns the query into 384 numbers
-  (an "embedding") and finds the chunks whose numbers are closest. The Python
-  pipeline (#45) creates the chunk embeddings with the same model. For this
-  model, queries start with `"query: "` and chunks with `"passage: "`. Only
-  `EXECUTE` changes; the description, input and output stay the same.
+- **The real search (#15, #16, #28, #45, #47):** `search_resources` embeds the
+  student's query with **Xenova/multilingual-e5-small** (`"query: "` prefix,
+  384 unit-norm floats) and queries `resource_chunk` joined with `resource` in
+  Neon PostgreSQL via cosine distance (`<=>`), returning up to 3 distinct
+  resources above `SEARCH_SIMILARITY_THRESHOLD` (default `0.79`), or
+  `found: false` when no match clears the cutoff or an error occurs. The Python
+  pipeline (#45, #47) creates and imports the chunk embeddings with `"passage: "`.
+  *(Known limitation: `multilingual-e5-small` cross-lingual scores in `0.79–0.83`
+  overlap some unrelated English queries up to `0.833`, so threshold filtering
+  alone does not reliably reject all off-topic prompts; final threshold tuning
+  is pending live chatbot evaluation.)*
 - **Who calls the search:** on the live chatbot the search is *forced* on
   every question (see below), because small models sometimes skip tools. On
   `/dev/chat-test` the AI chooses. The search code is the same either way.
-- **Other languages:** the tool asks the AI to write the search query in
-  English, because PTK's documents are in English. The sample search needs
-  that. The e5 model can match other languages too, but English queries
-  against English documents usually match best. The AI still answers in the
-  student's language.
+- **Other languages:** the tool passes the student's original-language query
+  directly to the multilingual embedding model (`Xenova/multilingual-e5-small`),
+  without instructing the AI to translate the query into English. The AI
+  answers in the student's language.
 - **Showing tool calls:** the test page follows shadcn's
   [Tool](https://ui.shadcn.com/docs/ai-elements/base/tool) pattern, built
   from our `Trace` and `Code Block` components.
