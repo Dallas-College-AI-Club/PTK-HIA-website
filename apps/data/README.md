@@ -92,10 +92,11 @@ Expect Python 3.13.x and `Imports OK`.
 
 - `ptk_data/`: Python package for resource preparation and imports.
 - `ptk_data/models/`: Shared SQLAlchemy base, PTK resource models, and copied Success Coach models.
-- `ptk_data/pipeline/`: Data ingestion, chunking, and embedding pipelines:
+- `ptk_data/pipeline/`: Data ingestion, chunking, embedding, and database import pipelines:
   - `convert_to_markdown.py`: Scrapes and converts Dallas College resource pages and PDFs into clean Markdown (#10).
   - `chunk_resources.py`: Extracts and chunks Markdown files into structured JSON records with stable `doc_id` and SHA-256 hashes (#39).
   - `embed_chunks.py`: Generates 384-dimensional multilingual vector embeddings using `Xenova/multilingual-e5-small` (#45).
+  - `import_resources.py`: Validates embedded JSON exports and reconciles `resource` and `resource_chunk` rows in PostgreSQL (#47).
 - `pyproject.toml`: Project metadata and required dependencies.
 - `uv.lock`: Resolved dependency versions for reproducible installations.
 - `.python-version`: Python version selected for development.
@@ -307,3 +308,55 @@ LIMIT 5;
 cd apps/data
 uv run pytest
 ```
+
+## Import Embedded Resources into Neon (#47)
+
+`ptk_data.pipeline.import_resources` validates the full JSON envelope from `embed_chunks.py` before opening any database write transaction, then reconciles each document into `resource` and `resource_chunk`.
+
+### Prerequisites
+
+1. Confirm `DATABASE_URL` in your local, git-ignored `apps/data/.env` points to a **development** Neon database with the `vector` extension (`halfvec`) enabled. Never commit `.env` or share credentials.
+2. Run the connectivity check and schema initialization from `apps/data`:
+
+```bash
+cd apps/data
+uv run python -m ptk_data.database --check
+uv run python -m ptk_data.database --init
+```
+
+### Run the importer
+
+Supply your exported embedded JSON path with `-i` / `--input` (no local path is hard-coded):
+
+```bash
+cd apps/data
+uv run python -m ptk_data.pipeline.import_resources -i "<path_to_extracted_chunks_embedded.json>"
+```
+
+* **Pre-flight validation:** Rejects invalid JSON, missing/blank fields, zero-chunk documents (`chunk_count: 0`), duplicate or negative `chunk_index` values, manifest count mismatches, and embeddings that are not 384 finite unit-norm floats (`[0.98, 1.02]`). Non-HTTP `source_url` values are accepted with a warning.
+* **Idempotent updates & `--force`:** Unchanged documents (`doc_id`, `content_hash`, chunk count, `title`, and `source_url` match) are skipped. Pass `--force` to replace chunks for unchanged documents.
+* **Safe pruning (`--prune` / `--no-prune`):** Defaults to `--no-prune`. Passing `--prune` deletes database `doc_id`s missing from a **non-empty** manifest **only** when both `is_complete_run` and `allow_prune` are `true`; empty manifests and missing flags abort before writing.
+
+### Verify imported rows
+
+Verify counts and vector search in Neon SQL Editor:
+
+```sql
+SELECT COUNT(*) AS resource_count FROM resource;
+SELECT COUNT(*) AS chunk_count FROM resource_chunk;
+
+WITH probe AS (
+  SELECT rc.embedding AS vec
+  FROM resource_chunk rc
+  JOIN resource r ON r.id = rc.resource_id
+  WHERE r.doc_id = 'child-care-resources' AND rc.chunk_index = 0
+)
+SELECT r.doc_id, r.title, rc.chunk_index,
+       1 - (rc.embedding <=> probe.vec) AS cosine_similarity
+FROM resource_chunk rc
+JOIN resource r ON r.id = rc.resource_id
+CROSS JOIN probe
+ORDER BY rc.embedding <=> probe.vec
+LIMIT 5;
+```
+
