@@ -125,8 +125,8 @@ export async function POST(req: Request) {
                stepNumber === 0 ? ({ type: "tool", toolName: SEARCH_RESOURCES_TOOL_NAME } as const) : ("none" as const),
          }),
          stopWhen: isStepCount(2),
-         // Answers are short. This also caps what one answer can cost.
-         maxOutputTokens: 800,
+         // Give reasoning models enough headroom to emit the step-0 tool call without truncating.
+         maxOutputTokens: 2500,
       };
    }
 
