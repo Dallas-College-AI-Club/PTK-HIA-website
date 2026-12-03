@@ -1,6 +1,6 @@
 import "server-only";
 
-import { pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
+import { env, pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
 
 import {
    EMBEDDING_DIMENSIONS,
@@ -16,6 +16,10 @@ const globalForEmbedding = globalThis as typeof globalThis & {
 };
 
 function getExtractor(): Promise<FeatureExtractionPipeline> {
+   if (process.env.VERCEL) {
+      // Vercel serverless functions have a read-only /var/task filesystem; only /tmp is writable.
+      env.cacheDir = "/tmp/transformers-cache";
+   }
    if (!globalForEmbedding.__ptkEmbeddingPipelinePromise) {
       globalForEmbedding.__ptkEmbeddingPipelinePromise = pipeline("feature-extraction", MODEL_ID, {
          dtype: "int8",
