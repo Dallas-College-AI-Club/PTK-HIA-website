@@ -25,6 +25,35 @@ export type ChatSource = {
    sourceUrl: string;
 };
 
+/** True only for absolute http:// or https:// URLs safe to render as clickable links. */
+export function isHttpCitationUrl(value: string): boolean {
+   const trimmed = value.trim();
+   if (!trimmed) return false;
+   try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+   } catch {
+      return false;
+   }
+}
+
+/** Returns an absolute http(s) URL for clickable links, or undefined for non-HTTP citations. */
+export function safeCitationHref(value: string): string | undefined {
+   const trimmed = value.trim();
+   return isHttpCitationUrl(trimmed) ? trimmed : undefined;
+}
+
+/**
+ * Formats citation text for display. Clickable HTTP(S) links show the title;
+ * non-HTTP citations (e.g. PDF filenames) also keep the original source_url text visible.
+ */
+export function formatCitationText(title: string, sourceUrl: string): string {
+   if (isHttpCitationUrl(sourceUrl)) return title;
+   const trimmedUrl = sourceUrl.trim();
+   if (!trimmedUrl || trimmedUrl === title.trim()) return title;
+   return `${title} (${trimmedUrl})`;
+}
+
 /** All the answer text in a message (an answer can arrive in several text parts). */
 export function getMessageText(message: ChatbotMessage) {
    return message.parts
@@ -35,7 +64,8 @@ export function getMessageText(message: ChatbotMessage) {
 
 /**
  * The sources for an answer, taken from what the search tool returned (not
- * from the AI's text, so links can't be garbled). Duplicates removed, max 3.
+ * from the AI's text, so links can't be garbled). Deduplicated per resource
+ * (title + source_url), max 3.
  */
 export function getSources(message: ChatbotMessage): ChatSource[] {
    const sources = new Map<string, ChatSource>();
@@ -43,8 +73,9 @@ export function getSources(message: ChatbotMessage): ChatSource[] {
    for (const part of message.parts) {
       if (!isStaticToolUIPart(part) || part.state !== "output-available") continue;
       for (const result of part.output.results) {
-         if (!sources.has(result.source_url)) {
-            sources.set(result.source_url, { sourceLabel: result.title, sourceUrl: result.source_url });
+         const key = `${result.title}\0${result.source_url}`;
+         if (!sources.has(key)) {
+            sources.set(key, { sourceLabel: result.title, sourceUrl: result.source_url });
          }
       }
    }
