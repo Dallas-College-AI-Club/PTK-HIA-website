@@ -3,6 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { getDb } from "@/lib/db";
 import { devToolsEnabled } from "@/lib/dev-tools";
 import { embedQuery, toHalfvecLiteral } from "@/lib/server/embedding";
 
@@ -67,10 +68,7 @@ export type SearchResourcesDeps = {
 };
 
 async function queryNeonChunks(vectorLiteral: string, limit: number): Promise<ResourceChunkCandidateRow[]> {
-   if (!process.env.DATABASE_URL?.trim()) {
-      throw new Error("Database connection string is not configured.");
-   }
-   const { db } = await import("@/lib/db");
+   const db = getDb();
    const result = await db.execute(sql`
       WITH q AS (
          SELECT CAST(${vectorLiteral} AS halfvec(384)) AS vec
