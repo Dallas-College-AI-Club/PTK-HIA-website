@@ -1,4 +1,5 @@
 import "server-only";
+import "onnxruntime-node";
 
 import { env, pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
 
