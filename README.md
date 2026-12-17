@@ -1,24 +1,29 @@
 # PTK HIA
 
-**Honors in Action**
+**Honors in Action** · Phi Theta Kappa × Dallas College AI Club
 
 A multilingual, mobile-first website that helps refugees, immigrants, and people whose first language isn't English find ESL classes, start college, pay for college, and connect with a real person at Dallas College.
 
-**MVP target:** November 18, 2026. For timeline, decisions, and background, see [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
+**Live site:** https://dallas-refugee-center.vercel.app
+
+For the timeline, decisions, and background, see [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
 
 ## Contents
 
 1. [About](#about)
 2. [Who It's For](#who-its-for)
-3. [MVP Features](#mvp-features)
+3. [What the Site Does](#what-the-site-does)
 4. [Site Pages](#site-pages)
-5. [Design Principles](#design-principles)
-6. [Privacy](#privacy)
-7. [Success Metrics](#success-metrics)
-8. [Future Phases](#future-phases)
-9. [Tech Stack](#tech-stack)
-10. [Getting Started](#getting-started)
-11. [Team](#team)
+5. [How the Chatbot Works](#how-the-chatbot-works)
+6. [Design Principles](#design-principles)
+7. [Privacy](#privacy)
+8. [Tech Stack](#tech-stack)
+9. [Getting Started](#getting-started)
+10. [Project Structure](#project-structure)
+11. [Deploying](#deploying)
+12. [Documentation](#documentation)
+13. [What's Next](#whats-next)
+14. [Team](#team)
 
 ---
 
@@ -26,7 +31,7 @@ A multilingual, mobile-first website that helps refugees, immigrants, and people
 
 **The problem:** Information about ESL, admissions, and financial aid is mostly in English, which makes it confusing, intimidating, or overwhelming for people whose first language isn't English.
 
-**The solution:** A website with an AI chatbot that answers questions in the user's chosen language, using only documents provided by the PTK research team. When it can't answer, it offers a "Talk to a person / Send email" option. Users can also request contact with a counselor, admissions officer, or peer mentor.
+**The solution:** A website with an AI chatbot that answers questions in the visitor's own language, using only resources collected by PTK. When it can't answer, it points to **Talk to Someone**, where visitors can ask a real person at Dallas College to contact them.
 
 ---
 
@@ -51,51 +56,50 @@ A multilingual, mobile-first website that helps refugees, immigrants, and people
 
 ---
 
-## MVP Features
+## What the Site Does
 
-### For Users
-
-- **Multilingual AI chatbot**
-  - Answers only from the knowledge base
-  - Responds in the user's chosen language
-  - Uses natural translation, not word-for-word
-  - Links each answer to its source document
-  - Offers "Talk to a person / Send email" when it can't answer
-  - Uses an informative tone and encourages users to email in their first language
-- **Language selection**
-  - Asked when the user opens the site
-  - Always visible in the top bar so it can be changed anytime
-  - Supported languages: Spanish, Arabic, Burmese, Swahili
-  - Main buttons and placeholder text are translated if possible; an English interface is acceptable for the MVP
-- **Get Connected**
-  - A form users fill out to be connected with a success coach, counselor, admissions officer, or peer mentor
-  - Examples: graduating high school seniors, parents who need counseling, mothers who need childcare
-
-### Knowledge Base
-
-- Built from a resource spreadsheet provided by PTK. Resources mostly come from Dallas College:
-  - Night ESL class schedules
-  - Admissions steps
-  - Tuition
-  - Dallas College childcare program
-  - Free public transportation for students
-  - Scholarships and financial aid for refugees
-  - Counseling services
-  - Possibly some state-funded resources (PTK is still gathering these)
-- For the MVP, the AI club team loads these documents manually
+- **Five languages:** English, Spanish, Arabic, Burmese, and Swahili.
+  - Every page is translated, and each language has its own address (`/es`, `/ar`, `/my`, `/sw`).
+  - First-time visitors get a **"Choose your language"** box; the choice is remembered.
+  - The language button in the top bar switches the same page to another language.
+  - Arabic pages read **right to left**.
+- **AI chatbot ("Ask a Question"):**
+  - Answers only from PTK's resources, in the language the question is asked in.
+  - Shows the source links under each answer.
+  - Says so when it doesn't know, and suggests Talk to Someone.
+- **"Not sure where to start?"** (`/start`): two quick picture questions. The chatbot then opens with matching starter questions and tailors its answers.
+- **Talk to Someone:** a short form. Each request is emailed to the PTK team and Dallas College Success Coaches, and saved in Neon (`contact_requests`).
+- **Information pages:** Learn English, Start College, Pay for College, and Privacy, with links to the right Dallas College pages.
 
 ---
 
 ## Site Pages
 
-| Page | Contents |
-|---|---|
-| **Home** | Language selector, short welcome, chatbot box ("Ask a question in your language"), 4 large buttons: Learn English (ESL), Start College, Pay for College, Talk to Someone |
-| **Chatbot** | Large chat window, suggested starter questions (e.g., "How do I sign up for night ESL classes?"), "Was this helpful?" button, "Connect me with a person" button |
-| **ESL & Classes** | Night and weekend programs, registration steps, locations |
-| **Start College** | Links to Dallas College Registration page (For now until PTK confirms page function / content |
-| **Financial Aid & Scholarships** | Plain-language aid explanation, free student pass, scholarship links |
-| **Get Connected** | Request form (success coach, counselor, admissions), peer mentor info, PTK representative contact |
+| Page | Address | Contents |
+|---|---|---|
+| **Home** | `/` | Welcome, "Ask a question" box, "Not sure where to start?" button, cards for the main pages, more help |
+| **Ask a Question** | `/chatbot` | The chatbot, starter questions, "Was this helpful?", Talk to a real person |
+| **Not sure where to start?** | `/start` | Two picture questions that tailor the chatbot |
+| **Learn English** | `/esl` | Night and weekend programs, registration steps, locations |
+| **Start College** | `/start-college` | Link to Dallas College registration |
+| **Pay for College** | `/financial-aid` | Financial aid, the free DART bus pass, scholarships |
+| **Talk to Someone** | `/get-connected` | Contact form, peer mentors, contact PTK |
+| **Privacy** | `/privacy` | What the site collects and where it goes |
+
+Add `/es`, `/ar`, `/my`, or `/sw` in front of any address for another language (e.g. `/ar/esl`).
+
+---
+
+## How the Chatbot Works
+
+1. The student asks a question, in any language.
+2. **Search:** the server turns the question into numbers (an "embedding") with the **Xenova/multilingual-e5-small** model and finds the closest PTK resource chunks in **Neon** (pgvector). Because it compares meaning, not words, a Spanish question can find an English document.
+3. **Answer:** the AI (through **OpenRouter**) writes a short answer using only those chunks, in the student's language.
+4. The page shows the answer with its source links.
+
+The search always runs before the AI answers. Safety rules are in `lib/server/chatbot-prompt.ts`: the chatbot never asks about immigration status, and it points to 911 or 988 in an emergency. Each visitor is limited to 10 questions a minute.
+
+More detail: [docs/AI_TOOLS_GUIDE.md](docs/AI_TOOLS_GUIDE.md).
 
 ---
 
@@ -113,38 +117,12 @@ A multilingual, mobile-first website that helps refugees, immigrants, and people
 
 ## Privacy
 
-The site does **not** collect immigration status or other sensitive information.
+- The site never asks about immigration status.
+- No accounts, ads, or tracking tools.
+- Talk to Someone requests are emailed to the PTK team and Success Coaches, and saved in Neon.
+- Chatbot conversations aren't saved by the site. Questions are sent to the AI service to write the answer.
 
----
-
-## Success Metrics
-
-For the MVP, success is measured mainly by how PTK members experience the site at the refugee center demos. Usage metrics are unprioritized for now; see [Future Phases](#future-phases).
-
----
-
-## Future Phases
-
-### Cut from the MVP
-
-Planned in the original MVP but moved out to meet the Nov 18 deadline. See the decision log in [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md).
-
-- **Login/sign-up:** email or phone sign-up, guest access, language prompt at every login
-- **Admin dashboard:** upload or update documents without code, review content, view usage stats
-- **Usage metrics:**
-  - Number of users and languages used
-  - Chatbot questions answered from the database vs. escalated to a human
-  - Number of counselor connection requests
-  - "Was this helpful?" feedback
-
-### Later Phases
-
-Out of scope from the start:
-
-- Credential-evaluation guidance
-- Childcare resource maps
-- Text/WhatsApp access
-- Funding plan for 3-year website maintenance
+The public version is the site's **Privacy** page (`/privacy`, text in `privacy` in `lib/i18n`). **If the site starts collecting or keeping something new, update that page in the same pull request.**
 
 ---
 
@@ -154,15 +132,127 @@ Out of scope from the start:
 |---|---|
 | **Framework** | Next.js 16, React 19, TypeScript |
 | **UI** | Tailwind CSS 4, shadcn/ui |
+| **Languages** | next-intl (one address per language, right to left for Arabic) |
 | **AI** | OpenRouter, Vercel AI SDK |
+| **Search** | Xenova/multilingual-e5-small (via `@huggingface/transformers`), Neon pgvector |
 | **Database** | Neon (Postgres), Drizzle ORM |
+| **Email** | Gmail via Nodemailer |
+| **Data pipeline** | Python, uv, SQLAlchemy (`apps/data/`) |
 | **Hosting** | Vercel |
 
 ---
 
 ## Getting Started
 
-_TBD_
+### 1. Install
+
+You need **Node.js 20.9 or newer** and **Git**.
+
+```bash
+git clone https://github.com/Dallas-College-AI-Club/PTK-HIA-website.git
+cd PTK-HIA-website
+npm install
+```
+
+### 2. Add your settings
+
+Copy `.env.example` to a new file named `.env.local` and fill it in. **Never commit `.env.local`.** Keys and passwords only go there and in Vercel.
+
+| Setting | What it is |
+|---|---|
+| `DATABASE_URL` | Neon connection string (the chatbot's search and Talk to Someone use it) |
+| `OPENROUTER_API_KEY` | Your OpenRouter key |
+| `LLM_MODEL_NAME` | An OpenRouter model that supports tools |
+| `GMAIL_USER` | The Gmail address that sends Talk to Someone emails |
+| `GMAIL_APP_PASSWORD` | That account's **App Password** (not its normal password) |
+| `CONTACT_EMAIL_TO` | Who receives the requests (separate several with commas) |
+
+### 3. Run it
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000.
+
+### 4. Before a pull request
+
+```bash
+npm run lint
+npm run build
+```
+
+### Database changes
+
+Table definitions for the website are in `lib/db/schema.ts`, and their migrations are in `drizzle/`. To apply new migrations to the database in your `.env.local`:
+
+```bash
+npx drizzle-kit migrate
+```
+
+The resource and chunk tables the chatbot searches are created by the Python pipeline. See [apps/data/README.md](apps/data/README.md).
+
+---
+
+## Project Structure
+
+| Folder | What's inside |
+|---|---|
+| `app/[locale]/(frontend)/` | The site's pages |
+| `app/api/chat/` | The chatbot endpoint |
+| `components/ui/` | Shared page parts (top bar, footer, chat, forms) and shadcn components |
+| `components/onboarding/` | The "Not sure where to start?" questions |
+| `lib/i18n/` | All page text, one file per language |
+| `lib/server/` | Server-only code: AI rules, search, embeddings, email, rate limit |
+| `lib/db/` | Neon connection and table definitions |
+| `drizzle/` | Database migrations |
+| `i18n/`, `proxy.ts` | Language routing (next-intl) |
+| `public/` | Logo and images |
+| `apps/data/` | Python pipeline that prepares PTK resources and loads them into Neon |
+| `docs/` | Guides and meeting notes |
+
+---
+
+## Deploying
+
+The site runs on **Vercel**. Every merge to `main` updates the live site, and every pull request gets a preview link.
+
+- Add the settings from [Getting Started](#2-add-your-settings) in **Vercel → Settings → Environment Variables**.
+- `next.config.ts` makes sure the search model's runtime files are included in the chatbot endpoint on Vercel. Read its comments before changing it.
+- The first chatbot question after a quiet period is slower, because the server downloads the search model.
+
+---
+
+## Documentation
+
+| Guide | About |
+|---|---|
+| [AI_TOOLS_GUIDE.md](docs/AI_TOOLS_GUIDE.md) | How the chatbot and its search tool work, and how to add a tool |
+| [LANGUAGES.md](docs/LANGUAGES.md) | Adding a language, right-to-left rules, per-language conventions |
+| [ONBOARDING.md](docs/ONBOARDING.md) | "Not sure where to start?": how it works and how to change its questions |
+| [SITE_ARTWORK.md](docs/SITE_ARTWORK.md) | Logo, tab icons, Home picture, footer links |
+| [HOW_TO_CONVERT_RESOURCES.md](docs/HOW_TO_CONVERT_RESOURCES.md) | Turning PTK resources into the chatbot's knowledge base |
+| [apps/data/README.md](apps/data/README.md) | Python data pipeline setup |
+| [AGENTS.md](AGENTS.md) | Rules for AI coding assistants on this project |
+| [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) | Timeline, decisions, and background |
+
+Meeting notes are also in `docs/`.
+
+---
+
+## What's Next
+
+Open work is tracked in [GitHub issues](https://github.com/Dallas-College-AI-Club/PTK-HIA-website/issues). Beyond those:
+
+- **Native speaker review** of the Spanish, Arabic, Burmese, and Swahili text
+- **Saving "Was this helpful?" answers**, so the team can see which answers need work
+
+### Later Phases
+
+- Credential-evaluation guidance
+- Childcare resource maps
+- Text/WhatsApp access
+- Funding plan for 3-year website maintenance
 
 ---
 
@@ -177,9 +267,11 @@ _TBD_
 | **Yared** | Database and backend support |
 | **Thanh** | Project documentation |
 | **Jason** | Anything and everything |
-| **Camrin** | TBD |
+| **Angie** | Frontend |
+| **Varun** | Frontend (ESL page) |
+| **Camrin** | Database and backend |
+| **Tajh** | Data pipeline setup |
 | **Azmin** | Backend / Guardrails |
-
 
 Work is claimed through GitHub issues: create an issue and describe what you're working on.
 
@@ -191,15 +283,3 @@ Work is claimed through GitHub issues: create an issue and describe what you're 
 | **PTK officers** | Provide resource documents; test design, conversation flow, and languages |
 
 **Advisor:** Prof. David Bracewell
-
-## Python Data Pipeline
-
-Next.js handles the website and API endpoints.
-The Python project in `apps/data/` will prepare PTK-approved resources
-and import them into Neon PostgreSQL.
-
-See [Python setup instructions](apps/data/README.md) for installation,
-environment configuration, verification, and folder descriptions.
-
-The initial Python setup requires no database connection or AI credentials.
-Database connections, table definitions, and imports are separate tasks.
